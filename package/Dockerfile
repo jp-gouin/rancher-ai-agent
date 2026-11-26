@@ -60,4 +60,16 @@ COPY --chown=${UID}:${GID} . .
 
 USER ${UID}:${GID}
 
-CMD ["/usr/bin/python3", "-m", "fastapi", "run", "app/main.py"]
+# Serve the app with uvicorn directly instead of `fastapi run app/main.py`.
+# `fastapi run` discovers the import path from the file system, which fails in
+# restricted sandboxes (e.g. Landlock: "No module named 'app.app'"). The ENV
+# defaults reproduce what `fastapi run` passes to uvicorn (host 0.0.0.0, port
+# 8000; proxy headers on and FORWARDED_ALLOW_IPS honored are uvicorn defaults).
+# UVICORN_APP_DIR makes the import independent of the working directory.
+# These are environment variables, not CLI flags, so operators can override any
+# uvicorn option with UVICORN_<OPTION>, e.g. UVICORN_WS_PING_INTERVAL.
+ENV UVICORN_HOST=0.0.0.0 \
+    UVICORN_PORT=8000 \
+    UVICORN_APP_DIR=/app
+
+CMD ["/usr/bin/python3", "-m", "uvicorn", "app.main:app"]
