@@ -30,6 +30,8 @@ The following environment variables must be set at minimum to run the agent: `RA
 | `ENABLE_TEST_UI` | `TRUE` | Enables the built-in testing user interface. |
 | `LOG_LEVEL` | `INFO` | Log verbosity level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). Defaults to `INFO`. |
 | `RANCHER_URL` | `https://rancher.example.com` | URL of your Rancher instance. |
+| `RANCHER_CA_FILE` | `/etc/ssl/rancher-ca.pem` | CA certificate (PEM) of the Rancher server, trusted in addition to the default CAs. When set, the agent does not read the `internal-cacerts` setting from the cluster. |
+| `SSL_CERT_FILE` | `/etc/ssl/ca-bundle.pem` | CA bundle for all outbound TLS connections (Rancher, MCP servers, LLM providers). Also used for `AWS_CA_BUNDLE` and `REQUESTS_CA_BUNDLE` when those are not set. |
 | `RANCHER_API_TOKEN` | `token-xxx` | Your Rancher API token (can be extracted from the `R_SESS` cookie). |
 | `MCP_URL` | `http://localhost:9092` | Points to your running Rancher MCP instance. |
 

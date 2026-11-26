@@ -8,6 +8,7 @@ from fastapi.concurrency import asynccontextmanager
 from .services.agent.loader import ensure_default_ai_agent_config_crds
 from .services.memory import create_memory_manager
 from .services.llm import close_openai_ca_clients
+from .services.tls import configure_ca_bundle_env
 from .routers import agent, configuration, chat, llm, websocket, ui, oauth2
 from .controllers.ai_agent_config import create_kopf_manager
 
@@ -81,6 +82,8 @@ async def lifespan(app: FastAPI):
         if LOG_LEVEL == 'DEBUG':
             for logger_name in NOISY_LOGGERS:
                 logging.getLogger(logger_name).setLevel(logging.INFO)
+
+        configure_ca_bundle_env()
 
         configs = ensure_default_ai_agent_config_crds()
         logging.info(f"Startup: {len(configs)} AIAgentConfig CRDs in the cluster.")

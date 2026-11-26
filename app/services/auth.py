@@ -16,10 +16,27 @@ _rancher_url_loaded = False
 
 
 def _load_cacerts_ssl_context():
-    """Load CA certificate from the Rancher cacerts Setting in the cluster."""
+    """
+    Load the CA certificate of the Rancher server, trusted in addition to the default CAs.
+
+    The CA is read from the file in RANCHER_CA_FILE when set, otherwise from the
+    Rancher internal-cacerts Setting in the cluster.
+    """
     global _ssl_context, _ssl_context_loaded
 
     if _ssl_context_loaded:
+        return _ssl_context
+
+    ca_file = os.environ.get("RANCHER_CA_FILE", "").strip()
+    if ca_file:
+        try:
+            ctx = ssl.create_default_context()
+            ctx.load_verify_locations(cafile=ca_file)
+            _ssl_context = ctx
+            logging.info("Loaded Rancher CA certificate from RANCHER_CA_FILE")
+        except Exception as e:
+            logging.error("Failed to load RANCHER_CA_FILE %s: %s", ca_file, e)
+        _ssl_context_loaded = True
         return _ssl_context
 
     try:

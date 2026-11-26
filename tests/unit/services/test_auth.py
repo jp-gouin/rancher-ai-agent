@@ -136,6 +136,28 @@ class TestLoadCacertsSslContext:
         assert result is None
         assert auth_module._ssl_context_loaded is True
 
+    def test_rancher_ca_file_skips_cluster_lookup(self, tmp_path, monkeypatch):
+        ca_file = tmp_path / "rancher-ca.pem"
+        ca_file.write_text(SAMPLE_CA_PEM)
+        monkeypatch.setenv("RANCHER_CA_FILE", str(ca_file))
+        with patch("app.services.auth.load_kube_configuration") as mock_load_kube, \
+             patch("app.services.auth.client") as mock_client:
+            result = _load_cacerts_ssl_context()
+        mock_load_kube.assert_not_called()
+        mock_client.CustomObjectsApi.assert_not_called()
+        assert isinstance(result, ssl.SSLContext)
+        subjects = [cert["subject"][:1] for cert in result.get_ca_certs()]
+        assert ((("organizationName", "dynamiclistener-org"),),) in subjects
+        assert auth_module._ssl_context_loaded is True
+
+    def test_unreadable_rancher_ca_file_falls_back_to_defaults(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("RANCHER_CA_FILE", str(tmp_path / "missing.pem"))
+        with patch("app.services.auth.client") as mock_client:
+            result = _load_cacerts_ssl_context()
+        mock_client.CustomObjectsApi.assert_not_called()
+        assert result is None
+        assert auth_module._ssl_context_loaded is True
+
     def test_does_not_call_k8s_twice(self):
         mock_client = self._make_k8s_mock(SAMPLE_CA_PEM)
         mock_ssl_ctx = MagicMock(spec=ssl.SSLContext)
