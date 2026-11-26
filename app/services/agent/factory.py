@@ -16,6 +16,7 @@ from .loader import (
     get_ca_cert_from_secret,
     build_ca_ssl_context,
 )
+from ..auth import get_rancher_session_token
 from ..kube import load_kube_configuration
 from .planner import create_planner_agent
 from ..rbac import accessible_agent_configs, rbac_enabled, RBACError
@@ -268,11 +269,7 @@ async def create_mcp_client(agent_config: AgentConfig, websocket: WebSocket | No
     oauth2_auth = None
 
     if agent_config.authentication == AuthenticationType.RANCHER:
-        if websocket:
-            cookies = websocket.cookies
-            token = os.environ.get("RANCHER_API_TOKEN", cookies.get("R_SESS", ""))
-        else:
-            token = os.environ.get("RANCHER_API_TOKEN", "")
+        token = get_rancher_session_token(websocket.cookies if websocket else None)
         
         mcp_url = os.environ.get("MCP_URL", agent_config.mcp_url)
         if not mcp_url.startswith(("http://", "https://")):
@@ -390,7 +387,7 @@ async def _load_agents_for_user(websocket: WebSocket) -> list[AgentConfig]:
     if not rbac_enabled():
         return load_agent_configs()
 
-    token = os.environ.get("RANCHER_API_TOKEN", websocket.cookies.get("R_SESS", ""))
+    token = get_rancher_session_token(websocket.cookies)
     if not token:
         raise NoAgentAvailableError(
             "Unable to determine your identity from the Rancher session. "

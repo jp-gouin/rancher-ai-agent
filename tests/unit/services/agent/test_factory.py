@@ -406,7 +406,7 @@ async def test_create_mcp_client_none_auth(mock_transport, mock_adapter):
 
 @pytest.mark.asyncio
 @patch('app.services.agent.factory.StreamableHttpTransport')
-@patch.dict(os.environ, {'RANCHER_URL': 'https://rancher.example.com', 'RANCHER_API_TOKEN': 'test-token', 'INSECURE_SKIP_TLS': 'false'})
+@patch.dict(os.environ, {'RANCHER_URL': 'https://rancher.example.com', 'RANCHER_API_TOKEN': 'test-token', 'ALLOW_RANCHER_API_TOKEN': 'true', 'INSECURE_SKIP_TLS': 'false'})
 async def test_create_mcp_client_rancher_auth_with_websocket(mock_transport, mock_adapter):
     """Verify create_mcp_client handles Rancher authentication correctly."""
     mock_adapter_cls, _ = mock_adapter
@@ -425,7 +425,28 @@ async def test_create_mcp_client_rancher_auth_with_websocket(mock_transport, moc
     assert result is mock_adapter_cls.return_value
     call_args = mock_transport.call_args
     assert call_args.args[0] == "https://mcp-service:8080"
-    assert call_args.kwargs["headers"]['R_token'] == 'test-token'
+    # The user's R_SESS cookie wins over RANCHER_API_TOKEN, even when it is allowed.
+    assert call_args.kwargs["headers"]['R_token'] == 'cookie-token'
+
+
+@pytest.mark.asyncio
+@patch('app.services.agent.factory.StreamableHttpTransport')
+@patch.dict(os.environ, {'RANCHER_API_TOKEN': 'test-token', 'INSECURE_SKIP_TLS': 'false'})
+async def test_create_mcp_client_rancher_auth_ignores_api_token_without_opt_in(mock_transport, mock_adapter):
+    """RANCHER_API_TOKEN never stands in for a missing user cookie unless explicitly allowed."""
+    os.environ.pop('ALLOW_RANCHER_API_TOKEN', None)
+    mock_websocket = MagicMock()
+    mock_websocket.cookies = {}
+
+    mock_config = MagicMock()
+    mock_config.name = "TestAgent"
+    mock_config.authentication = AuthenticationType.RANCHER
+    mock_config.mcp_url = "mcp-service:8080"
+    mock_config.ca_bundle_ref = None
+
+    await create_mcp_client(mock_config, mock_websocket)
+
+    assert mock_transport.call_args.kwargs["headers"]['R_token'] == ''
 
 
 @pytest.mark.asyncio

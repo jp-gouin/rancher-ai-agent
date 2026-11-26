@@ -14,6 +14,49 @@ _ssl_context_loaded = False
 _rancher_url = None
 _rancher_url_loaded = False
 
+_api_token_warned = False
+
+
+def get_rancher_session_token(cookies) -> str:
+    """
+    Return the Rancher session token that identifies the requesting user.
+
+    The user's R_SESS cookie is always used when present. RANCHER_API_TOKEN is a
+    local-development fallback: it is used only when the cookie is absent and
+    ALLOW_RANCHER_API_TOKEN is ``true``, because every request without a cookie
+    then acts with the identity of that token.
+
+    Args:
+        cookies: Request or WebSocket cookies, or None.
+
+    Returns:
+        The session token, or an empty string when none is available.
+    """
+    global _api_token_warned
+
+    token = cookies.get("R_SESS", "") if cookies else ""
+    if token:
+        return token
+
+    api_token = os.environ.get("RANCHER_API_TOKEN", "")
+    if not api_token:
+        return ""
+
+    allowed = os.environ.get("ALLOW_RANCHER_API_TOKEN", "false").lower() == "true"
+    if not _api_token_warned:
+        _api_token_warned = True
+        if allowed:
+            logging.warning(
+                "Requests without an R_SESS cookie use RANCHER_API_TOKEN "
+                "(ALLOW_RANCHER_API_TOKEN=true). Use this for local development only."
+            )
+        else:
+            logging.warning(
+                "RANCHER_API_TOKEN is set but ignored. Set ALLOW_RANCHER_API_TOKEN=true "
+                "to use it when a request has no R_SESS cookie (local development only)."
+            )
+    return api_token if allowed else ""
+
 
 def _load_cacerts_ssl_context():
     """
@@ -157,10 +200,9 @@ async def get_user_id(host: str, token: str) -> str | None:
 async def get_user_id_from_token(cookies) -> str | None:
     """
     Retrieves the user ID from the Rancher API using the session token extracted
-    from the given cookies, preferring the RANCHER_API_TOKEN env var and falling
-    back to the R_SESS cookie.
+    from the given cookies (see get_rancher_session_token).
     """
-    token = os.environ.get("RANCHER_API_TOKEN", cookies.get("R_SESS", ""))
+    token = get_rancher_session_token(cookies)
     if not token:
         logging.warning("R_SESS token not found")
         return None

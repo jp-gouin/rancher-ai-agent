@@ -1,14 +1,13 @@
 import json
 import logging
 import httpx
-import os
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi import HTTPException, status
 from pydantic import BaseModel, HttpUrl
 from urllib.parse import urlparse
-from ..services.auth import get_user_id_from_token
+from ..services.auth import get_user_id_from_token, get_rancher_session_token
 from ..services.oauth2.client import OAuthClientManager, get_tls_verify
 from ..services.oauth2.discovery import discover_metadata_endpoint
 from ..services.agent.loader import AgentConfig, AuthenticationType, load_agent_configs
@@ -31,7 +30,7 @@ async def get(request: Request):
     state = request.query_params.get("state")
 
     # Verify state to prevent CSRF attacks and retrieve stored data
-    session_token = os.environ.get("RANCHER_API_TOKEN", request.cookies.get("R_SESS", ""))
+    session_token = get_rancher_session_token(request.cookies)
     oauth_data = oauth_store.pop_state(state, session_token)
     if not oauth_data:
         return HTMLResponse(content="""
@@ -194,7 +193,7 @@ async def refresh_token_endpoint(request: Request):
         max_age=_COOKIE_MAX_AGE,
     )
     # Also store in the token store so the WebSocket can pick it up
-    session_token = os.environ.get("RANCHER_API_TOKEN", request.cookies.get("R_SESS", ""))
+    session_token = get_rancher_session_token(request.cookies)
     oauth_store.set_token(cookie_names["access_token"], access_token, session_token)
 
     if new_refresh_token:

@@ -20,7 +20,7 @@ Before getting started, ensure you have the following running:
 
 ### 1. Environment Variables Configuration
 
-The following environment variables must be set at minimum to run the agent: `RANCHER_URL`, `RANCHER_API_TOKEN`, `MCP_URL`, `ACTIVE_LLM`, and the corresponding model variable for your chosen provider (e.g. `GEMINI_MODEL`). All other variables are optional unless noted. You can export these in your terminal, add them to a `.env` file, or include them in your IDE launch configuration.
+The following environment variables must be set at minimum to run the agent: `RANCHER_URL`, `RANCHER_API_TOKEN` with `ALLOW_RANCHER_API_TOKEN=true`, `MCP_URL`, `ACTIVE_LLM`, and the corresponding model variable for your chosen provider (e.g. `GEMINI_MODEL`). All other variables are optional unless noted. You can export these in your terminal, add them to a `.env` file, or include them in your IDE launch configuration.
 
 **General**
 
@@ -32,7 +32,8 @@ The following environment variables must be set at minimum to run the agent: `RA
 | `RANCHER_URL` | `https://rancher.example.com` | URL of your Rancher instance. |
 | `RANCHER_CA_FILE` | `/etc/ssl/rancher-ca.pem` | CA certificate (PEM) of the Rancher server, trusted in addition to the default CAs. When set, the agent does not read the `internal-cacerts` setting from the cluster. |
 | `SSL_CERT_FILE` | `/etc/ssl/ca-bundle.pem` | CA bundle for all outbound TLS connections (Rancher, MCP servers, LLM providers). Also used for `AWS_CA_BUNDLE` and `REQUESTS_CA_BUNDLE` when those are not set. |
-| `RANCHER_API_TOKEN` | `token-xxx` | Your Rancher API token (can be extracted from the `R_SESS` cookie). |
+| `RANCHER_API_TOKEN` | `token-xxx` | Your Rancher API token (can be extracted from the `R_SESS` cookie). Used only when `ALLOW_RANCHER_API_TOKEN` is `true` and the request has no `R_SESS` cookie (e.g. the local test UI). |
+| `ALLOW_RANCHER_API_TOKEN` | `TRUE` | Allows `RANCHER_API_TOKEN` as the identity of requests without an `R_SESS` cookie. For local development only: never set it in a shared deployment. |
 | `MCP_URL` | `http://localhost:9092` | Points to your running Rancher MCP instance. |
 
 **Kubernetes connection**
@@ -177,6 +178,7 @@ To debug the application directly inside VS Code, add the following configuratio
                 "RANCHER_URL": "yourrancherurl",
                 "LOG_LEVEL": "DEBUG",
                 "RANCHER_API_TOKEN": "token-xxx",
+                "ALLOW_RANCHER_API_TOKEN": "TRUE",
                 "LANGFUSE_HOST": "http://0.0.0.0", # Optional if you want to use langfuse
                 "LANGFUSE_PUBLIC_KEY": "xxx",
                 "LANGFUSE_SECRET_KEY": "xxx"

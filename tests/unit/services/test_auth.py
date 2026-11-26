@@ -15,6 +15,7 @@ from app.services.auth import (
     _get_tls_verify,
     get_user_id,
     get_user_id_from_token,
+    get_rancher_session_token,
 )
 
 SAMPLE_CA_PEM = """\
@@ -39,6 +40,7 @@ def reset_cache():
     _reset_cacerts_cache()
     auth_module._rancher_url = None
     auth_module._rancher_url_loaded = False
+    auth_module._api_token_warned = False
     yield
     _reset_cacerts_cache()
     auth_module._rancher_url = None
@@ -415,10 +417,27 @@ class TestGetUserIdFromToken:
         assert result == "user-789"
 
     @pytest.mark.asyncio
-    async def test_api_token_env_takes_precedence_over_cookie(self):
-        with patch.dict(os.environ, {"RANCHER_URL": "https://rancher.example.com", "RANCHER_API_TOKEN": "env-token"}), \
+    async def test_cookie_takes_precedence_over_api_token_env(self):
+        env = {
+            "RANCHER_URL": "https://rancher.example.com",
+            "RANCHER_API_TOKEN": "env-token",
+            "ALLOW_RANCHER_API_TOKEN": "true",
+        }
+        with patch.dict(os.environ, env), \
              patch("app.services.auth.get_user_id", new=AsyncMock(return_value="user-789")) as mock_get:
             await get_user_id_from_token({"R_SESS": "cookie-token"})
+        mock_get.assert_called_once_with("https://rancher.example.com", "cookie-token")
+
+    @pytest.mark.asyncio
+    async def test_api_token_env_used_without_cookie_when_allowed(self):
+        env = {
+            "RANCHER_URL": "https://rancher.example.com",
+            "RANCHER_API_TOKEN": "env-token",
+            "ALLOW_RANCHER_API_TOKEN": "true",
+        }
+        with patch.dict(os.environ, env), \
+             patch("app.services.auth.get_user_id", new=AsyncMock(return_value="user-789")) as mock_get:
+            await get_user_id_from_token({})
         mock_get.assert_called_once_with("https://rancher.example.com", "env-token")
 
     @pytest.mark.asyncio
@@ -446,3 +465,46 @@ class TestGetUserIdFromToken:
             await get_user_id_from_token({"R_SESS": "token"})
         mock_load.assert_not_called()
         mock_get.assert_called_once_with("https://rancher.example.com", "token")
+
+
+# ---------------------------------------------------------------------------
+# get_rancher_session_token
+# ---------------------------------------------------------------------------
+
+class TestGetRancherSessionToken:
+    @pytest.fixture(autouse=True)
+    def clean_env(self, monkeypatch):
+        monkeypatch.delenv("RANCHER_API_TOKEN", raising=False)
+        monkeypatch.delenv("ALLOW_RANCHER_API_TOKEN", raising=False)
+
+    def test_returns_cookie(self):
+        assert get_rancher_session_token({"R_SESS": "cookie-token"}) == "cookie-token"
+
+    def test_cookie_wins_over_allowed_api_token(self, monkeypatch):
+        monkeypatch.setenv("RANCHER_API_TOKEN", "env-token")
+        monkeypatch.setenv("ALLOW_RANCHER_API_TOKEN", "true")
+        assert get_rancher_session_token({"R_SESS": "cookie-token"}) == "cookie-token"
+
+    def test_api_token_ignored_without_opt_in(self, monkeypatch):
+        monkeypatch.setenv("RANCHER_API_TOKEN", "env-token")
+        assert get_rancher_session_token({}) == ""
+        assert get_rancher_session_token(None) == ""
+
+    def test_api_token_used_without_cookie_when_allowed(self, monkeypatch):
+        monkeypatch.setenv("RANCHER_API_TOKEN", "env-token")
+        monkeypatch.setenv("ALLOW_RANCHER_API_TOKEN", "TRUE")
+        assert get_rancher_session_token({}) == "env-token"
+        assert get_rancher_session_token(None) == "env-token"
+        assert get_rancher_session_token({"R_SESS": ""}) == "env-token"
+
+    def test_empty_without_cookie_and_api_token(self, monkeypatch):
+        monkeypatch.setenv("ALLOW_RANCHER_API_TOKEN", "true")
+        assert get_rancher_session_token({}) == ""
+
+    def test_warns_once(self, monkeypatch):
+        monkeypatch.setenv("RANCHER_API_TOKEN", "env-token")
+        monkeypatch.setenv("ALLOW_RANCHER_API_TOKEN", "true")
+        with patch("app.services.auth.logging.warning") as mock_warning:
+            get_rancher_session_token({})
+            get_rancher_session_token({})
+        mock_warning.assert_called_once()
