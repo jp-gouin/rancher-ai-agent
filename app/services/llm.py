@@ -91,6 +91,7 @@ def get_llm(model_override: str | None = None) -> BaseChatModel:
             return ChatOpenAI(model=model, base_url=openai_url, stream_usage=True, **ca_kwargs)
         return ChatOpenAI(model=model, stream_usage=True, **ca_kwargs)
     if activeLlm == "bedrock":
+        _disable_imds_with_bedrock_api_key()
         if llm_mock_enabled:
             os.environ["AWS_ENDPOINT_URL"] = llm_mock_url
         bedrock_url = os.environ.get("BEDROCK_URL")
@@ -104,6 +105,19 @@ def get_llm(model_override: str | None = None) -> BaseChatModel:
         return ChatOpenAI(model=model, base_url=generic_openai_url, api_key=generic_openai_api_key, stream_usage=True)
 
     raise ValueError(f"Unsupported LLM provider: {activeLlm}")
+
+
+def _disable_imds_with_bedrock_api_key() -> None:
+    """
+    Disable the EC2 instance metadata probe when a Bedrock API key is used.
+
+    Bedrock API keys (AWS_BEARER_TOKEN_BEDROCK) need no AWS credentials and the region
+    comes from AWS_REGION / AWS_DEFAULT_REGION, but botocore still walks its credential
+    chain when it creates a client, which probes 169.254.169.254. Set
+    AWS_EC2_METADATA_DISABLED=true unless the operator already set it.
+    """
+    if os.environ.get("AWS_BEARER_TOKEN_BEDROCK") and "AWS_EC2_METADATA_DISABLED" not in os.environ:
+        os.environ["AWS_EC2_METADATA_DISABLED"] = "true"
 
 
 # Shared HTTP clients for ChatOpenAI with a custom CA, keyed by (secret name, secret key).

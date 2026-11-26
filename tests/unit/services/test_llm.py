@@ -120,6 +120,30 @@ async def test_close_openai_ca_clients():
     http_async_client.aclose.assert_awaited_once()
     assert llm_module._openai_ca_clients == {}
 
+@patch('app.services.llm.ChatBedrockConverse')
+def test_get_llm_bedrock_api_key_disables_imds(mock_bedrock):
+    env = {"BEDROCK_MODEL": "model-id", "ACTIVE_LLM": "bedrock", "AWS_REGION": "us-east-1", "AWS_BEARER_TOKEN_BEDROCK": "ABSK-key"}
+    with patch.dict(os.environ, env, clear=True):
+        llm = get_llm()
+        assert os.environ["AWS_EC2_METADATA_DISABLED"] == "true"
+        mock_bedrock.assert_called_once_with(model="model-id")
+        assert llm == mock_bedrock.return_value
+
+@patch('app.services.llm.ChatBedrockConverse')
+def test_get_llm_bedrock_api_key_keeps_explicit_imds_setting(mock_bedrock):
+    env = {"BEDROCK_MODEL": "model-id", "ACTIVE_LLM": "bedrock", "AWS_BEARER_TOKEN_BEDROCK": "ABSK-key", "AWS_EC2_METADATA_DISABLED": "false"}
+    with patch.dict(os.environ, env, clear=True):
+        get_llm()
+        assert os.environ["AWS_EC2_METADATA_DISABLED"] == "false"
+
+@patch('app.services.llm.ChatBedrockConverse')
+def test_get_llm_bedrock_without_api_key_keeps_imds(mock_bedrock):
+    """IAM credentials (e.g. an EC2 instance role) may need the metadata service."""
+    env = {"BEDROCK_MODEL": "model-id", "ACTIVE_LLM": "bedrock", "AWS_REGION": "us-east-1"}
+    with patch.dict(os.environ, env, clear=True):
+        get_llm()
+        assert "AWS_EC2_METADATA_DISABLED" not in os.environ
+
 @patch('app.services.llm.ChatOpenAI')
 def test_get_llm_generic_openai(mock_openai):
     with patch.dict(os.environ, {"GENERIC_OPENAI_MODEL": "gpt-4", "ACTIVE_LLM": "generic-openai", "GENERIC_OPENAI_URL": "https://api.example.com", "GENERIC_OPENAI_API_KEY": "fake-key"}, clear=True):

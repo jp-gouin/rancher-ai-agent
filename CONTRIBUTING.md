@@ -61,7 +61,7 @@ The agent and its AIAgentConfig controller (kopf) share one Kubernetes client co
 | `OPENAI_URL` | `http://localhost:8080` | Optional custom OpenAI-compatible endpoint URL. |
 | `BEDROCK_MODEL` | `us.anthropic.claude-sonnet-4-6` | Model ID to use with AWS Bedrock. |
 | `AWS_DEFAULT_REGION` | `us-east-1` | AWS region for Bedrock. Required when `ACTIVE_LLM=bedrock`. |
-| `AWS_BEARER_TOKEN_BEDROCK` | `ABSK...` | AWS bearer token for Bedrock authentication. |
+| `AWS_BEARER_TOKEN_BEDROCK` | `ABSK...` | AWS bearer token for Bedrock authentication. When set, `AWS_EC2_METADATA_DISABLED` defaults to `true`, because the bearer token needs no instance metadata credentials. |
 
 **Memory / Persistence**
 
