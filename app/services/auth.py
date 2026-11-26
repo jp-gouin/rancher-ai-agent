@@ -4,7 +4,9 @@ import httpx
 import os
 import urllib3
 from typing import cast
-from kubernetes import client, config
+from kubernetes import client
+
+from .kube import load_kube_configuration
 
 _ssl_context = None
 _ssl_context_loaded = False
@@ -21,11 +23,7 @@ def _load_cacerts_ssl_context():
         return _ssl_context
 
     try:
-        try:
-            config.load_incluster_config()
-        except config.ConfigException:
-            config.load_kube_config()
-
+        load_kube_configuration()
         api = client.CustomObjectsApi()
         result = cast(dict, api.get_cluster_custom_object(
             group="management.cattle.io",
@@ -63,11 +61,7 @@ def _load_rancher_url() -> str | None:
         return _rancher_url
 
     try:
-        try:
-            config.load_incluster_config()
-        except config.ConfigException:
-            config.load_kube_config()
-
+        load_kube_configuration()
         api = client.CustomObjectsApi()
         result = cast(dict, api.get_cluster_custom_object(
             group="management.cattle.io",

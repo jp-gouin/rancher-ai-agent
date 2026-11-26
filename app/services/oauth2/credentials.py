@@ -4,9 +4,10 @@ import base64
 import json
 import logging
 
-from kubernetes import client, config
+from kubernetes import client
 from kubernetes.client.rest import ApiException
 
+from ..kube import load_kube_configuration
 from .models import OAuthClientCredentials, OAuthSecretError
 
 AGENT_NAMESPACE = "cattle-ai-agent-system"
@@ -14,15 +15,8 @@ AGENT_NAMESPACE = "cattle-ai-agent-system"
 logger = logging.getLogger(__name__)
 
 
-def _load_kube_config():
-    try:
-        config.load_incluster_config()
-    except config.ConfigException:
-        config.load_kube_config()
-
-
 def _read_secret(secret_name: str) -> client.V1Secret:
-    _load_kube_config()
+    load_kube_configuration()
     v1 = client.CoreV1Api()
     try:
         return v1.read_namespaced_secret(secret_name, AGENT_NAMESPACE)

@@ -7,20 +7,16 @@ Expects ConfigMaps containing JSON-formatted UI tools data.
 import json
 import logging
 from typing import List, Optional, Dict, Any
-from kubernetes import client, config as k8s_config
+from kubernetes import client
+
+from ..kube import load_kube_configuration
 from .models import UITool, UIToolSchema, UIToolsConfig, UIToolsConfigData
 
 NAMESPACE = "cattle-ai-agent-system"
 
 def _init_k8s_client():
     """Initialize Kubernetes client."""
-    try:
-        # Try in-cluster config first
-        k8s_config.load_incluster_config()
-    except k8s_config.ConfigException:
-        # Fall back to kubeconfig
-        k8s_config.load_kube_config()
-    
+    load_kube_configuration()
     return client.CoreV1Api()
 
 

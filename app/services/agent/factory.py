@@ -15,8 +15,8 @@ from .loader import (
     get_header_auth_headers,
     get_ca_cert_from_secret,
     build_ca_ssl_context,
-    _load_k8s_config,
 )
+from ..kube import load_kube_configuration
 from .planner import create_planner_agent
 from ..rbac import accessible_agent_configs, rbac_enabled, RBACError
 from ..oauth2 import get_oauth_cookie_names
@@ -348,7 +348,7 @@ def _update_agent_status(agent_cfg: AgentConfig, is_ready: bool, reason: str, me
         return
     
     try:
-        _load_k8s_config()
+        load_kube_configuration()
         api = client.CustomObjectsApi()
         
         status = {

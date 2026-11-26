@@ -21,7 +21,7 @@ from app.services.agent.loader import get_basic_auth_credentials, get_header_aut
 # get_basic_auth_credentials Tests
 # ============================================================================
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_basic_auth_credentials_success(mock_k8s_client, mock_config):
     """Verify get_basic_auth_credentials successfully retrieves and encodes credentials."""
@@ -51,7 +51,7 @@ def test_get_basic_auth_credentials_success(mock_k8s_client, mock_config):
     mock_v1.read_namespaced_secret.assert_called_once_with(secret_name, NAMESPACE)
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_basic_auth_credentials_empty_secret(mock_k8s_client, mock_config):
     """Verify get_basic_auth_credentials raises RuntimeError for empty secret."""
@@ -75,7 +75,7 @@ def test_get_basic_auth_credentials_empty_secret(mock_k8s_client, mock_config):
     assert "is empty" in str(exc_info.value)
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_basic_auth_credentials_missing_username(mock_k8s_client, mock_config):
     """Verify get_basic_auth_credentials raises RuntimeError when username key is missing."""
@@ -102,7 +102,7 @@ def test_get_basic_auth_credentials_missing_username(mock_k8s_client, mock_confi
     assert "does not contain 'username' and 'password' keys" in str(exc_info.value)
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_basic_auth_credentials_missing_password(mock_k8s_client, mock_config):
     """Verify get_basic_auth_credentials raises RuntimeError when password key is missing."""
@@ -129,7 +129,7 @@ def test_get_basic_auth_credentials_missing_password(mock_k8s_client, mock_confi
     assert "does not contain 'username' and 'password' keys" in str(exc_info.value)
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_basic_auth_credentials_api_exception(mock_k8s_client, mock_config):
     """Verify get_basic_auth_credentials propagates ApiException from Kubernetes."""
@@ -368,7 +368,7 @@ def test_provisioning_agent_human_validation_tools():
 # get_header_auth_headers Tests
 # ============================================================================
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_header_auth_headers_success(mock_k8s_client, mock_config):
     """Verify get_header_auth_headers successfully retrieves and decodes headers."""
@@ -393,7 +393,7 @@ def test_get_header_auth_headers_success(mock_k8s_client, mock_config):
     mock_v1.read_namespaced_secret.assert_called_once_with(secret_name, NAMESPACE)
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_header_auth_headers_empty_secret(mock_k8s_client, mock_config):
     """Verify get_header_auth_headers raises RuntimeError for empty secret."""
@@ -413,7 +413,7 @@ def test_get_header_auth_headers_empty_secret(mock_k8s_client, mock_config):
     assert "is empty" in str(exc_info.value)
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_header_auth_headers_api_exception(mock_k8s_client, mock_config):
     """Verify get_header_auth_headers propagates ApiException from Kubernetes."""
@@ -434,7 +434,7 @@ def test_get_header_auth_headers_api_exception(mock_k8s_client, mock_config):
 # get_ca_cert_from_secret Tests
 # ============================================================================
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_ca_cert_from_secret_success(mock_k8s_client, mock_config):
     """Verify get_ca_cert_from_secret successfully retrieves a PEM CA certificate."""
@@ -456,7 +456,7 @@ def test_get_ca_cert_from_secret_success(mock_k8s_client, mock_config):
     mock_v1.read_namespaced_secret.assert_called_once_with(secret_name, NAMESPACE)
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_ca_cert_from_secret_custom_key(mock_k8s_client, mock_config):
     """Verify get_ca_cert_from_secret uses a custom key when provided."""
@@ -477,7 +477,7 @@ def test_get_ca_cert_from_secret_custom_key(mock_k8s_client, mock_config):
     assert result == ca_pem
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_ca_cert_from_secret_empty_secret(mock_k8s_client, mock_config):
     """Verify get_ca_cert_from_secret raises RuntimeError for empty secret."""
@@ -497,7 +497,7 @@ def test_get_ca_cert_from_secret_empty_secret(mock_k8s_client, mock_config):
     assert "is empty" in str(exc_info.value)
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_ca_cert_from_secret_missing_key(mock_k8s_client, mock_config):
     """Verify get_ca_cert_from_secret raises RuntimeError when the requested key is missing."""
@@ -518,7 +518,7 @@ def test_get_ca_cert_from_secret_missing_key(mock_k8s_client, mock_config):
     assert "does not contain a 'ca.crt' key" in str(exc_info.value)
 
 
-@patch('app.services.agent.loader.config')
+@patch('app.services.agent.loader.load_kube_configuration')
 @patch('app.services.agent.loader.client')
 def test_get_ca_cert_from_secret_api_exception(mock_k8s_client, mock_config):
     """Verify get_ca_cert_from_secret propagates ApiException from Kubernetes."""

@@ -13,6 +13,8 @@ import httpx2
 
 from kopf._cogs.configs.configuration import ScanningSettings, PostingSettings
 from datetime import datetime, timezone
+from kubernetes.config import ConfigException
+from ..services.kube import resolve_kube_configuration
 from ..services.agent.loader import AgentConfig, AuthenticationType, CABundleRef
 from ..services.agent.factory import create_mcp_client, needs_oauth2_login
 from ..services.agent._constants import NeedsOauth2
@@ -206,6 +208,41 @@ def _is_transient(exc: BaseException) -> bool:
             return True
         current = current.__cause__
     return False
+
+
+@kopf.on.login()
+def login_fn(settings: kopf.OperatorSettings, **_) -> kopf.ConnectionInfo:
+    """
+    Authenticate kopf with the same Kubernetes configuration as the application.
+
+    Replaces kopf's built-in login handlers, so that the operator and the
+    ``kubernetes`` client always follow the same resolution order
+    (see :mod:`app.services.kube`). The configuration is resolved again on each
+    (re-)login, so rotated tokens are picked up.
+    """
+    try:
+        configuration = resolve_kube_configuration()
+    except ConfigException as e:
+        raise kopf.LoginError(f"Cannot configure the Kubernetes client: {e}") from e
+
+    # "Bearer <token>" or a bare token (RFC 7235, appendix C), as in kopf.login_via_client.
+    header = configuration.get_api_key_with_prefix("BearerToken", alias="authorization")
+    parts = header.split(" ", 1) if header else []
+    scheme, token = (None, None) if not parts else (None, parts[0]) if len(parts) == 1 else (parts[0], parts[1])
+
+    return kopf.ConnectionInfo(
+        server=configuration.host,
+        ca_path=configuration.ssl_ca_cert,
+        insecure=not configuration.verify_ssl,
+        username=configuration.username or None,
+        password=configuration.password or None,
+        scheme=scheme,
+        token=token,
+        certificate_path=configuration.cert_file,
+        private_key_path=configuration.key_file,
+        proxy_url=configuration.proxy or None,
+        trust_env=settings.networking.trust_env,
+    )
 
 
 @kopf.on.resume('ai.cattle.io', 'v1alpha1', 'aiagentconfigs',  backoff=5.0, timeout=3600.0)

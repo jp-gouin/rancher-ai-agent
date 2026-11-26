@@ -4,11 +4,12 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from kubernetes import client, config as k8s_config
+from kubernetes import client
 from kubernetes.client.rest import ApiException
 
 from ..services.llm import LLMManager
 from ..services.auth import get_user_id_from_token
+from ..services.kube import load_kube_configuration
 
 router = APIRouter(prefix="/v1/api", tags=["configuration"])
 
@@ -99,13 +100,7 @@ async def check_k8s_permission(
         namespace: The namespace to check permissions in (defaults to the AI agent namespace)
     """    
     try:
-        try:
-            # Load Kubernetes config
-            k8s_config.load_incluster_config()
-        except k8s_config.ConfigException:
-            # Fall back to kubeconfig (for local development)
-            k8s_config.load_kube_config()
-
+        load_kube_configuration()
         auth_api = client.AuthorizationV1Api()
         
         # Create SubjectAccessReview with resource attributes
@@ -420,13 +415,7 @@ async def update_settings(settings: SettingsUpdate, request: Request):
                     )
 
         try:
-            try:
-                # Load Kubernetes config
-                k8s_config.load_incluster_config()
-            except k8s_config.ConfigException:
-                # Fall back to kubeconfig (for local development)
-                k8s_config.load_kube_config()
-            
+            load_kube_configuration()
             v1 = client.CoreV1Api()
             
             # Split fields into configmap vs secret groups

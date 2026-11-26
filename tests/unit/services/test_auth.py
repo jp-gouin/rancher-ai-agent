@@ -108,33 +108,20 @@ class TestLoadCacertsSslContext:
     def test_loads_ca_from_cluster_and_caches(self):
         mock_ssl_ctx = MagicMock(spec=ssl.SSLContext)
         mock_client = self._make_k8s_mock(SAMPLE_CA_PEM)
-        with patch("app.services.auth.config") as mock_config, \
+        with patch("app.services.auth.load_kube_configuration") as mock_load_kube, \
              patch("app.services.auth.client", mock_client), \
              patch("app.services.auth.ssl.create_default_context", return_value=mock_ssl_ctx):
             result = _load_cacerts_ssl_context()
-        mock_config.load_incluster_config.assert_called_once()
+        mock_load_kube.assert_called_once()
         mock_ssl_ctx.load_verify_locations.assert_called_once_with(cadata=SAMPLE_CA_PEM)
         assert result is mock_ssl_ctx
         assert auth_module._ssl_context is mock_ssl_ctx
         assert auth_module._ssl_context_loaded is True
 
-    def test_falls_back_to_kube_config_on_config_exception(self):
-        from kubernetes.config import ConfigException
-        mock_ssl_ctx = MagicMock(spec=ssl.SSLContext)
-        mock_client = self._make_k8s_mock(SAMPLE_CA_PEM)
-        with patch("app.services.auth.config") as mock_config, \
-             patch("app.services.auth.client", mock_client), \
-             patch("app.services.auth.ssl.create_default_context", return_value=mock_ssl_ctx):
-            mock_config.ConfigException = ConfigException
-            mock_config.load_incluster_config.side_effect = ConfigException("not in cluster")
-            result = _load_cacerts_ssl_context()
-        mock_config.load_kube_config.assert_called_once()
-        assert result is mock_ssl_ctx
-
     def test_returns_none_when_cacerts_value_is_empty(self):
         mock_client = MagicMock()
         mock_client.CustomObjectsApi.return_value.get_cluster_custom_object.return_value = {"value": ""}
-        with patch("app.services.auth.config"), \
+        with patch("app.services.auth.load_kube_configuration"), \
              patch("app.services.auth.client", mock_client):
             result = _load_cacerts_ssl_context()
         assert result is None
@@ -143,7 +130,7 @@ class TestLoadCacertsSslContext:
     def test_returns_none_and_sets_loaded_on_k8s_error(self):
         mock_client = MagicMock()
         mock_client.CustomObjectsApi.return_value.get_cluster_custom_object.side_effect = Exception("k8s unavailable")
-        with patch("app.services.auth.config"), \
+        with patch("app.services.auth.load_kube_configuration"), \
              patch("app.services.auth.client", mock_client):
             result = _load_cacerts_ssl_context()
         assert result is None
@@ -152,7 +139,7 @@ class TestLoadCacertsSslContext:
     def test_does_not_call_k8s_twice(self):
         mock_client = self._make_k8s_mock(SAMPLE_CA_PEM)
         mock_ssl_ctx = MagicMock(spec=ssl.SSLContext)
-        with patch("app.services.auth.config"), \
+        with patch("app.services.auth.load_kube_configuration"), \
              patch("app.services.auth.client", mock_client), \
              patch("app.services.auth.ssl.create_default_context", return_value=mock_ssl_ctx):
             _load_cacerts_ssl_context()
@@ -182,10 +169,10 @@ class TestLoadRancherUrl:
 
     def test_loads_url_from_cluster_and_caches(self):
         mock_client = self._make_k8s_mock("https://10.43.31.188")
-        with patch("app.services.auth.config") as mock_config, \
+        with patch("app.services.auth.load_kube_configuration") as mock_load_kube, \
              patch("app.services.auth.client", mock_client):
             result = _load_rancher_url()
-        mock_config.load_incluster_config.assert_called_once()
+        mock_load_kube.assert_called_once()
         mock_client.CustomObjectsApi.return_value.get_cluster_custom_object.assert_called_once_with(
             group="management.cattle.io",
             version="v3",
@@ -196,21 +183,10 @@ class TestLoadRancherUrl:
         assert auth_module._rancher_url == "https://10.43.31.188"
         assert auth_module._rancher_url_loaded is True
 
-    def test_falls_back_to_kube_config_on_config_exception(self):
-        from kubernetes.config import ConfigException
-        mock_client = self._make_k8s_mock("https://10.43.31.188")
-        with patch("app.services.auth.config") as mock_config, \
-             patch("app.services.auth.client", mock_client):
-            mock_config.ConfigException = ConfigException
-            mock_config.load_incluster_config.side_effect = ConfigException("not in cluster")
-            result = _load_rancher_url()
-        mock_config.load_kube_config.assert_called_once()
-        assert result == "https://10.43.31.188"
-
     def test_returns_none_when_value_is_empty(self):
         mock_client = MagicMock()
         mock_client.CustomObjectsApi.return_value.get_cluster_custom_object.return_value = {"value": ""}
-        with patch("app.services.auth.config"), \
+        with patch("app.services.auth.load_kube_configuration"), \
              patch("app.services.auth.client", mock_client):
             result = _load_rancher_url()
         assert result is None
@@ -219,7 +195,7 @@ class TestLoadRancherUrl:
     def test_returns_none_and_sets_loaded_on_k8s_error(self):
         mock_client = MagicMock()
         mock_client.CustomObjectsApi.return_value.get_cluster_custom_object.side_effect = Exception("k8s unavailable")
-        with patch("app.services.auth.config"), \
+        with patch("app.services.auth.load_kube_configuration"), \
              patch("app.services.auth.client", mock_client):
             result = _load_rancher_url()
         assert result is None
@@ -227,7 +203,7 @@ class TestLoadRancherUrl:
 
     def test_does_not_call_k8s_twice(self):
         mock_client = self._make_k8s_mock("https://10.43.31.188")
-        with patch("app.services.auth.config"), \
+        with patch("app.services.auth.load_kube_configuration"), \
              patch("app.services.auth.client", mock_client):
             _load_rancher_url()
             _load_rancher_url()

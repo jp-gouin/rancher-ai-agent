@@ -444,7 +444,7 @@ async def test_update_settings_success(mock_request):
     
     with patch("app.routers.configuration.get_user_id_from_token", AsyncMock(return_value="test-user")):
         with patch("app.routers.configuration.check_k8s_permission", AsyncMock(return_value=True)):
-            with patch("app.routers.configuration.k8s_config.load_incluster_config"):
+            with patch("app.routers.configuration.load_kube_configuration"):
                 with patch("app.routers.configuration.client.CoreV1Api") as mock_api:
                     mock_instance = MagicMock()
                     mock_api.return_value = mock_instance
@@ -467,7 +467,7 @@ async def test_update_settings_k8s_error(mock_request):
     
     with patch("app.routers.configuration.get_user_id_from_token", AsyncMock(return_value="test-user")):
         with patch("app.routers.configuration.check_k8s_permission", AsyncMock(return_value=True)):
-            with patch("app.routers.configuration.k8s_config.load_incluster_config"):
+            with patch("app.routers.configuration.load_kube_configuration"):
                 with patch("app.routers.configuration.client.CoreV1Api") as mock_api:
                     mock_instance = MagicMock()
                     mock_api.return_value = mock_instance
@@ -503,7 +503,7 @@ async def test_update_settings_partial_fields(mock_request):
     
     with patch("app.routers.configuration.get_user_id_from_token", AsyncMock(return_value="test-user")):
         with patch("app.routers.configuration.check_k8s_permission", AsyncMock(return_value=True)):
-            with patch("app.routers.configuration.k8s_config.load_incluster_config"):
+            with patch("app.routers.configuration.load_kube_configuration"):
                 with patch("app.routers.configuration.client.CoreV1Api") as mock_api:
                     mock_instance = MagicMock()
                     mock_api.return_value = mock_instance
@@ -536,7 +536,7 @@ async def test_update_settings_openai_ca_secret_stored_in_configmap(mock_request
 
     with patch("app.routers.configuration.get_user_id_from_token", AsyncMock(return_value="test-user")):
         with patch("app.routers.configuration.check_k8s_permission", AsyncMock(return_value=True)):
-            with patch("app.routers.configuration.k8s_config.load_incluster_config"):
+            with patch("app.routers.configuration.load_kube_configuration"):
                 with patch("app.routers.configuration.client.CoreV1Api") as mock_api:
                     mock_instance = MagicMock()
                     mock_api.return_value = mock_instance
@@ -569,7 +569,7 @@ async def test_update_settings_nonexistent_field(mock_request):
     
     with patch("app.routers.configuration.get_user_id_from_token", AsyncMock(return_value="test-user")):
         with patch("app.routers.configuration.check_k8s_permission", AsyncMock(return_value=True)):
-            with patch("app.routers.configuration.k8s_config.load_incluster_config"):
+            with patch("app.routers.configuration.load_kube_configuration"):
                 with patch("app.routers.configuration.client.CoreV1Api") as mock_api:
                     mock_instance = MagicMock()
                     mock_api.return_value = mock_instance
@@ -634,7 +634,7 @@ async def test_update_settings_validate_ollama_success(mock_request):
     
     with patch("app.routers.configuration.get_user_id_from_token", AsyncMock(return_value="test-user")):
         with patch("app.routers.configuration.check_k8s_permission", AsyncMock(return_value=True)):
-            with patch("app.routers.configuration.k8s_config.load_incluster_config"):
+            with patch("app.routers.configuration.load_kube_configuration"):
                 with patch("app.routers.configuration.client.CoreV1Api") as mock_api:
                     mock_instance = MagicMock()
                     mock_api.return_value = mock_instance
@@ -699,7 +699,7 @@ async def test_update_settings_validate_bedrock_with_bearer_token(mock_request):
     
     with patch("app.routers.configuration.get_user_id_from_token", AsyncMock(return_value="test-user")):
         with patch("app.routers.configuration.check_k8s_permission", AsyncMock(return_value=True)):
-            with patch("app.routers.configuration.k8s_config.load_incluster_config"):
+            with patch("app.routers.configuration.load_kube_configuration"):
                 with patch("app.routers.configuration.client.CoreV1Api") as mock_api:
                     mock_instance = MagicMock()
                     mock_api.return_value = mock_instance

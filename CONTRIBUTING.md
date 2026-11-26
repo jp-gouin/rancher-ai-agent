@@ -33,6 +33,17 @@ The following environment variables must be set at minimum to run the agent: `RA
 | `RANCHER_API_TOKEN` | `token-xxx` | Your Rancher API token (can be extracted from the `R_SESS` cookie). |
 | `MCP_URL` | `http://localhost:9092` | Points to your running Rancher MCP instance. |
 
+**Kubernetes connection**
+
+The agent and its AIAgentConfig controller (kopf) share one Kubernetes client configuration, resolved in this order: `KUBECONFIG`, then `KUBERNETES_API_URL` + `KUBERNETES_API_TOKEN`, then the in-cluster service account, then `~/.kube/config`.
+
+| Variable | Example Value | Description |
+| :--- | :--- | :--- |
+| `KUBECONFIG` | `path/to/kubeconfig.yaml` | Kubeconfig to use. When set, it takes precedence over the in-cluster service account. |
+| `KUBERNETES_API_URL` | `https://kubernetes.default.svc` | Kubernetes API server URL. Used with `KUBERNETES_API_TOKEN`, without a kubeconfig file. |
+| `KUBERNETES_API_TOKEN` | `eyJhbGciOi...` | Bearer token for `KUBERNETES_API_URL`. Both variables must be set together. |
+| `KUBERNETES_API_CA_FILE` | `/etc/ssl/k8s-ca.pem` | CA bundle that verifies `KUBERNETES_API_URL`. Defaults to `SSL_CERT_FILE`, then the system trust store. |
+
 **LLM Provider**
 
 | Variable | Example Value | Description |

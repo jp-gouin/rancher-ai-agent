@@ -10,8 +10,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from mcp.shared.exceptions import MCPError
 
+from kopf._core.intents.causes import Activity  # not exported by kopf
+from kubernetes import client
+from kubernetes.config import ConfigException
+
 from app.controllers.ai_agent_config import (
     create_fn,
+    login_fn,
     _validate,
     _INITIAL_RETRY_DELAY,
     _MAX_RETRY_DELAY,
@@ -317,3 +322,75 @@ async def test_validate_non_oauth2_reraises_original_error(mock_create_client):
 
     with pytest.raises(MCPError):
         await _validate(_agent_config(AuthenticationType.NONE))
+
+
+# ============================================================================
+# Login: kopf uses the application's Kubernetes configuration
+# ============================================================================
+
+def _settings():
+    return kopf.OperatorSettings()
+
+
+def test_login_handler_replaces_kopf_builtin_logins():
+    """Registering a login handler disables kopf's fallback login handlers."""
+    handlers = kopf.get_default_registry()._activities.get_handlers(
+        activity=Activity.AUTHENTICATION
+    )
+    assert [h.fn for h in handlers] == [login_fn]
+
+
+@patch("app.controllers.ai_agent_config.resolve_kube_configuration")
+def test_login_fn_builds_connection_info_from_configuration(mock_resolve):
+    configuration = client.Configuration()
+    configuration.host = "https://kubernetes.default.svc"
+    configuration.api_key = {"BearerToken": "Bearer openshell:resolve:env:LIZ_K8S_TOKEN"}
+    configuration.ssl_ca_cert = "/etc/openshell/ca.pem"
+    mock_resolve.return_value = configuration
+
+    info = login_fn(settings=_settings(), logger=MagicMock())
+
+    assert info.server == "https://kubernetes.default.svc"
+    assert info.scheme == "Bearer"
+    assert info.token == "openshell:resolve:env:LIZ_K8S_TOKEN"
+    assert info.ca_path == "/etc/openshell/ca.pem"
+    assert info.insecure is False
+    assert info.username is None and info.password is None
+    assert info.proxy_url is None
+
+
+@patch("app.controllers.ai_agent_config.resolve_kube_configuration")
+def test_login_fn_in_cluster_style_token(mock_resolve):
+    """The in-cluster loader stores 'bearer <token>' without a prefix."""
+    configuration = client.Configuration()
+    configuration.host = "https://10.43.0.1:443"
+    configuration.api_key = {"BearerToken": "bearer sa-token"}
+    configuration.ssl_ca_cert = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    mock_resolve.return_value = configuration
+
+    info = login_fn(settings=_settings(), logger=MagicMock())
+
+    assert info.scheme == "bearer"
+    assert info.token == "sa-token"
+    assert info.ca_path == "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+
+
+@patch("app.controllers.ai_agent_config.resolve_kube_configuration")
+def test_login_fn_insecure(mock_resolve):
+    configuration = client.Configuration()
+    configuration.host = "https://api"
+    configuration.verify_ssl = False
+    mock_resolve.return_value = configuration
+
+    info = login_fn(settings=_settings(), logger=MagicMock())
+
+    assert info.insecure is True
+    assert info.token is None
+
+
+@patch("app.controllers.ai_agent_config.resolve_kube_configuration")
+def test_login_fn_raises_login_error(mock_resolve):
+    mock_resolve.side_effect = ConfigException("nothing configured")
+
+    with pytest.raises(kopf.LoginError):
+        login_fn(settings=_settings(), logger=MagicMock())

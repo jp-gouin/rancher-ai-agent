@@ -27,7 +27,7 @@ def _make_secret(data: dict | None = None):
 
 
 class TestReadSecret:
-    @patch("app.services.oauth2.credentials._load_kube_config")
+    @patch("app.services.oauth2.credentials.load_kube_configuration")
     @patch("app.services.oauth2.credentials.client.CoreV1Api")
     def test_returns_secret(self, mock_core_api, mock_kube_config):
         mock_secret = _make_secret({"clientID": _b64("id")})
@@ -40,7 +40,7 @@ class TestReadSecret:
             "my-secret", AGENT_NAMESPACE
         )
 
-    @patch("app.services.oauth2.credentials._load_kube_config")
+    @patch("app.services.oauth2.credentials.load_kube_configuration")
     @patch("app.services.oauth2.credentials.client.CoreV1Api")
     def test_raises_oauth_secret_error_on_404(self, mock_core_api, mock_kube_config):
         mock_core_api.return_value.read_namespaced_secret.side_effect = ApiException(
@@ -50,7 +50,7 @@ class TestReadSecret:
         with pytest.raises(OAuthSecretError, match="not found"):
             _read_secret("missing-secret")
 
-    @patch("app.services.oauth2.credentials._load_kube_config")
+    @patch("app.services.oauth2.credentials.load_kube_configuration")
     @patch("app.services.oauth2.credentials.client.CoreV1Api")
     def test_reraises_non_404_api_exception(self, mock_core_api, mock_kube_config):
         mock_core_api.return_value.read_namespaced_secret.side_effect = ApiException(
