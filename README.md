@@ -121,6 +121,27 @@ graph TD
 
 See the [Quick Start guide](https://documentation.suse.com/cloudnative/rancher-ai/1.1.0/en/quick-start.html) for installation instructions.
 
+### Running in a sandbox (OpenShell)
+
+The agent image can run unchanged in a sandbox such as [NVIDIA OpenShell](https://docs.nvidia.com/openshell/latest/), where no service account token is mounted, credentials are injected as environment variables and outbound TLS is terminated by a proxy with its own CA.
+Use the image command as is and set these environment variables instead of writing an entry point script:
+
+| Variable | Example | Purpose |
+| :--- | :--- | :--- |
+| `KUBERNETES_API_URL` | `https://kubernetes.default.svc.cluster.local:443` | Kubernetes API server. Takes precedence over the in-cluster configuration. |
+| `KUBERNETES_API_TOKEN` | provider placeholder | Bearer token of the `agent-sa` service account. With OpenShell, declare it as the provider credential variable, so the proxy swaps the placeholder in the `Authorization` header. |
+| `SSL_CERT_FILE` | set by the sandbox | CA bundle trusted by every outbound client: Kubernetes (unless `KUBERNETES_API_CA_FILE` is set), Rancher, MCP servers and LLM providers. `AWS_CA_BUNDLE` and `REQUESTS_CA_BUNDLE` default to it. |
+| `RANCHER_URL` | `https://rancher.example.com` | Rancher URL, instead of the `internal-server-url` setting. |
+| `RANCHER_CA_FILE` | `/etc/ssl/rancher-ca.pem` | Optional. Rancher CA, instead of the `internal-cacerts` setting. |
+| `UVICORN_HOST` | `127.0.0.1` | Optional. Bind address, `0.0.0.0` by default. Any uvicorn option can be set as `UVICORN_<OPTION>`. |
+| `UVICORN_WS_PING_INTERVAL`, `UVICORN_WS_PING_TIMEOUT` | `3600` | Optional. Raise the WebSocket keepalive when the sandbox does not relay ping frames (OpenShell 0.1.8), so chat connections stay open. |
+| `MCP_URL` | `https://rancher-mcp-server.cattle-ai-agent-system.svc.cluster.local` | Optional. Overrides the MCP URL of agents with `RANCHER` authentication, e.g. to use the fully qualified name allowed by the sandbox policy. The MCP server certificate must cover that name. |
+
+Plus the LLM settings of the chart (`ACTIVE_LLM`, the model and its key variable).
+With `AWS_BEARER_TOKEN_BEDROCK`, the agent sets `AWS_EC2_METADATA_DISABLED=true` unless it is already set.
+Do not set `RANCHER_API_TOKEN` or `ALLOW_RANCHER_API_TOKEN`: the agent must act as the user of the `R_SESS` cookie.
+See [CONTRIBUTING.md](CONTRIBUTING.md#1-environment-variables-configuration) for all environment variables.
+
 ## Chat History
 The AI Assistant maintains persistent chat history with REST API endpoints for accessing and managing conversations:
 - `GET /api/chats` - List all chat sessions
