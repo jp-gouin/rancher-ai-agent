@@ -14,3 +14,11 @@ spec:
         - podSelector:
             matchLabels:
               app: rancher-ai-agent
+    {{- with (.Values.mcp.networkPolicy).extraIngressFrom }}
+    # Additional peers admitted to the MCP server port only (mcp.networkPolicy.extraIngressFrom).
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: 9092
+    {{- end }}

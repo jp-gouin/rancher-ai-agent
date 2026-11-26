@@ -6,7 +6,8 @@ metadata:
   name: rancher-ai-agent
   namespace: cattle-ai-agent-system
 spec:
-  replicas: 1
+  {{- /* A missing/null value (e.g. `helm upgrade --reuse-values` from an older release) keeps 1; 0 is honoured. */}}
+  replicas: {{ if kindIs "invalid" .Values.aiAgent.replicas }}1{{ else }}{{ .Values.aiAgent.replicas | int }}{{ end }}
   selector:
     matchLabels:
       app: rancher-ai-agent

@@ -142,6 +142,27 @@ With `AWS_BEARER_TOKEN_BEDROCK`, the agent sets `AWS_EC2_METADATA_DISABLED=true`
 Do not set `RANCHER_API_TOKEN` or `ALLOW_RANCHER_API_TOKEN`: the agent must act as the user of the `R_SESS` cookie.
 See [CONTRIBUTING.md](CONTRIBUTING.md#1-environment-variables-configuration) for all environment variables.
 
+### Serving the agent from an external workload
+
+To run the agent outside the chart-managed Deployment, for example inside an NVIDIA OpenShell sandbox reached through a bridge pod, use these chart values. Because they are chart values, `helm upgrade` keeps them, unlike `kubectl scale` or manual NetworkPolicy edits.
+
+- `aiAgent.replicas` (default `1`): set to `0` to stop the chart-managed agent pod. The `rancher-ai-agent` Service is still rendered, so any pod labeled `app: rancher-ai-agent` in `cattle-ai-agent-system` receives the Rancher UI traffic.
+- `mcp.networkPolicy.extraIngressFrom` (default `[]`): extra NetworkPolicy peers that can reach the MCP server on TCP port 9092. Pods labeled `app: rancher-ai-agent` are always allowed.
+
+```yaml
+aiAgent:
+  replicas: 0
+mcp:
+  networkPolicy:
+    extraIngressFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: openshell
+        podSelector:
+          matchLabels:
+            openshell.ai/component: supervisor
+```
+
 ## Chat History
 The AI Assistant maintains persistent chat history with REST API endpoints for accessing and managing conversations:
 - `GET /api/chats` - List all chat sessions

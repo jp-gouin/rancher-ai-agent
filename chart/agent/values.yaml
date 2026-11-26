@@ -3,6 +3,11 @@ global:
     systemDefaultRegistry: ""
 
 aiAgent:
+  # Number of agent pods. Set to 0 to stop the in-chart agent while keeping the
+  # `rancher-ai-agent` Service, so that an external workload labeled
+  # `app: rancher-ai-agent` (for example an OpenShell sandbox bridge) can serve it.
+  # Unlike `kubectl scale`, this setting survives `helm upgrade`.
+  replicas: 1
   image:
     repository: rancher/rancher-ai-agent
     tag: v1.2.0-alpha.10
@@ -18,6 +23,20 @@ mcp:
   toolboxImage:
     repository: registry.suse.com/bci/bci-init
     tag: 16.0
+  networkPolicy:
+    # Extra NetworkPolicy peers (podSelector / namespaceSelector / ipBlock) allowed to
+    # reach the MCP server on TCP 9092, in addition to the `app: rancher-ai-agent` pods.
+    # Rendered as a separate ingress rule of the `rancher-mcp-server-ingress` policy,
+    # so it is preserved across `helm upgrade`.
+    # Example: admit the NVIDIA OpenShell supervisor:
+    # extraIngressFrom:
+    #   - namespaceSelector:
+    #       matchLabels:
+    #         kubernetes.io/metadata.name: openshell
+    #     podSelector:
+    #       matchLabels:
+    #         openshell.ai/component: supervisor
+    extraIngressFrom: []
 
 ollamaLlmModel: ""
 geminiLlmModel: ""
